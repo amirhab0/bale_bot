@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SOURCE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_DIR="${BALE_INSTALL_DIR:-/opt/balebot}"
 SERVICE_NAME="bale-birthday-bot"
 SERVICE_PATH="/etc/systemd/system/${SERVICE_NAME}.service"
 RUN_USER="${SUDO_USER:-$(id -un)}"
@@ -21,12 +22,21 @@ command -v python3 >/dev/null || {
   exit 1
 }
 
+mkdir -p "${PROJECT_DIR}"
+cp "${SOURCE_DIR}"/*.py "${SOURCE_DIR}"/requirements.txt "${SOURCE_DIR}"/.env.example "${PROJECT_DIR}/"
+
 if [[ ! -f "${PROJECT_DIR}/.env" ]]; then
-  cp "${PROJECT_DIR}/.env.example" "${PROJECT_DIR}/.env"
+  if [[ -f "${SOURCE_DIR}/.env" ]]; then
+    cp "${SOURCE_DIR}/.env" "${PROJECT_DIR}/.env"
+  else
+    cp "${PROJECT_DIR}/.env.example" "${PROJECT_DIR}/.env"
+    chown "${RUN_USER}:${RUN_USER}" "${PROJECT_DIR}/.env"
+    chmod 600 "${PROJECT_DIR}/.env"
+    echo "Created ${PROJECT_DIR}/.env. Set BALE_BOT_TOKEN and OWNER_ID, then run deploy.sh again."
+    exit 0
+  fi
   chown "${RUN_USER}:${RUN_USER}" "${PROJECT_DIR}/.env"
   chmod 600 "${PROJECT_DIR}/.env"
-  echo "Created ${PROJECT_DIR}/.env. Set BALE_BOT_TOKEN and OWNER_ID, then run deploy.sh again."
-  exit 0
 fi
 
 if grep -Eq '^(BALE_BOT_TOKEN|BOT_TOKEN)=(your_bale_bot_token_here|123456789:)' "${PROJECT_DIR}/.env"; then
