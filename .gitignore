@@ -29,6 +29,9 @@ birthdays.db
 *.xlsx
 *.log
 
+# Deployment artifacts
+*.service
+
 # Editors and OS
 .vscode/
 .idea/

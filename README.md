@@ -23,27 +23,28 @@ cp .env.example .env
 - ارسال جداگانه اعلان روزانه به مالک و همه کاربران مجاز.
 - مدیریت کاربران مجاز توسط مالک ربات.
 
-## نصب خودکار روی اوبونتو
+## استقرار روی سرور Ubuntu
 
-اسکریپت استقرار، وابستگی‌های سیستمی و Python را نصب می‌کند، محیط مجازی می‌سازد، وابستگی‌های پروژه را نصب می‌کند و سرویس systemd می‌سازد. اجرای آن به دسترسی `sudo` نیاز دارد.
+این پروژه با polling کار می‌کند و نیازی به دامنه، SSL یا پورت ورودی ندارد. فقط دسترسی خروجی HTTPS به Bale لازم است. اسکریپت زیر محیط مجازی، وابستگی‌ها و سرویس systemd را تنظیم می‌کند:
 
 ```bash
-git clone https://github.com/amirhab0/telegram_bot.git
-cd telegram_bot
-chmod +x deploy.sh
-./deploy.sh
+cd /path/to/balebot
+cp .env.example .env
+nano .env  # BALE_BOT_TOKEN و OWNER_ID را تنظیم کنید
+chmod +x deploy.sh run.sh
+sudo ./deploy.sh
 ```
 
-اگر فایل `.env` وجود نداشته باشد، اسکریپت آن را از `.env.example` می‌سازد و برای `BOT_TOKEN` و `OWNER_ID` مقدار می‌خواهد. اگر `.env` از قبل وجود داشته باشد، اسکریپت آن را تغییر نمی‌دهد. پس از استقرار، سرویس با systemd اجرا می‌شود و بعد از راه‌اندازی مجدد سرور نیز بالا می‌آید.
+اگر `.env` وجود نداشته باشد، اجرای اول `deploy.sh` آن را می‌سازد و متوقف می‌شود تا توکن را وارد کنید. اجرای دوم سرویس را نصب و فعال می‌کند. سرویس بعد از reboot نیز خودکار اجرا می‌شود.
 
 ### مدیریت سرویس
 
 ```bash
-sudo systemctl status telegram-birthday-bot
-sudo journalctl -u telegram-birthday-bot -f
-sudo systemctl restart telegram-birthday-bot
-sudo systemctl stop telegram-birthday-bot
-sudo systemctl start telegram-birthday-bot
+sudo systemctl status bale-birthday-bot
+sudo journalctl -u bale-birthday-bot -f
+sudo systemctl restart bale-birthday-bot
+sudo systemctl stop bale-birthday-bot
+sudo systemctl start bale-birthday-bot
 ```
 
 ### نصب و اجرای دستی
@@ -60,15 +61,15 @@ cp .env.example .env
 مقادیر واقعی `BOT_TOKEN` و `OWNER_ID` را در `.env` بگذارید و سپس اجرا کنید:
 
 ```bash
-python main.py
+python bale_main.py
 ```
 
 ## پیکربندی
 
-`BOT_TOKEN` را از BotFather بگیرید. `OWNER_ID` شناسه عددی حساب تلگرام مالک است؛ آن را می‌توانید با `/myid` پیدا کنید. مقادیر زیر نمونه‌اند و باید جایگزین شوند:
+`BALE_BOT_TOKEN` را از سرویس ساخت ربات Bale بگیرید. `OWNER_ID` شناسه عددی حساب مالک است؛ آن را می‌توانید با `/myid` پیدا کنید. مقادیر زیر نمونه‌اند و باید جایگزین شوند:
 
 ```env
-BOT_TOKEN=123456789:replace_this_with_your_real_token
+BALE_BOT_TOKEN=your_real_bale_token
 OWNER_ID=123456789
 ```
 

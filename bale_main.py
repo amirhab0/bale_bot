@@ -2,6 +2,7 @@
 
 import logging
 import os
+import sys
 
 from dotenv import load_dotenv
 
@@ -26,11 +27,14 @@ BALE_FILE_BASE_URL = os.getenv(
 
 def main() -> None:
     token = os.getenv("BALE_BOT_TOKEN") or os.getenv("BOT_TOKEN")
-    if not token or token.startswith("123456789:"):
+    owner_id = os.getenv("OWNER_ID", "").strip()
+    if not token or token.startswith("123456789:") or token == "your_bale_bot_token_here":
         raise RuntimeError(
             "BALE_BOT_TOKEN تنظیم نشده یا هنوز مقدار نمونه است. "
             "توکن بازو را در فایل .env یا متغیرهای محیطی قرار دهید."
         )
+    if not owner_id.isdigit() or int(owner_id) <= 0:
+        raise RuntimeError("OWNER_ID باید یک شناسه عددی معتبر باشد.")
 
     application = build_application(
         token,
@@ -43,4 +47,10 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except KeyboardInterrupt:
+        logger.info("بازو متوقف شد.")
+    except Exception:
+        logger.exception("اجرای بازو با خطا متوقف شد.")
+        sys.exit(1)
