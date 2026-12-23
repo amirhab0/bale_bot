@@ -231,6 +231,14 @@ async def safe_callback_answer(query) -> None:
         logger.exception("Could not acknowledge Bale callback query")
 
 
+async def send_callback_message(query, text: str, reply_markup=None, parse_mode=None) -> None:
+    """Send a new message for Bale callbacks where message editing is unreliable."""
+    await safe_callback_answer(query)
+    await query.message.reply_text(
+        text, reply_markup=reply_markup, parse_mode=parse_mode
+    )
+
+
 async def send_excel_document(
     message,
     path: str,
@@ -751,19 +759,18 @@ async def cb_export(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
 @require_auth
 async def cb_settings(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    await send_or_edit(
-        update, "⚙️ منوی تنظیمات:", reply_markup=settings_keyboard()
+    await send_callback_message(
+        update.callback_query, "⚙️ منوی تنظیمات:", reply_markup=settings_keyboard()
     )
 
 
 @require_auth
 async def cb_stats(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     query = update.callback_query
-    await safe_callback_answer(query)
     n = count_people()
     recipients = len(get_admin_ids(OWNER_ID))
-    await send_or_edit(
-        update,
+    await send_callback_message(
+        query,
         f"📊 تعداد افراد ذخیره‌شده: {n}\n"
         f"🎂 اعلان تولد برای {recipients} مدیر (مالک و کاربران مجاز) ارسال می‌شود.",
         reply_markup=back_keyboard(),
@@ -985,8 +992,10 @@ async def cb_admin(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         else:
             await update.effective_message.reply_text("⛔ فقط مالک ربات.")
         return
-    await send_or_edit(
-        update, "👤 منوی مدیریت کاربران:", reply_markup=admin_keyboard()
+    await send_callback_message(
+        update.callback_query,
+        "👤 منوی مدیریت کاربران:",
+        reply_markup=admin_keyboard(),
     )
 
 
@@ -998,9 +1007,8 @@ async def cb_admin_add(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
             await safe_callback_answer(update.callback_query)
         return
     query = update.callback_query
-    await safe_callback_answer(query)
-    await send_or_edit(
-        update,
+    await send_callback_message(
+        query,
         "➕ برای اضافه کردن کاربر مجاز، دستور زیر را بفرستید:\n"
         "/addadmin <user_id>\n\n"
         "شناسه عددی کاربر را می‌توانید از /myid بگیرید.",
@@ -1016,9 +1024,8 @@ async def cb_admin_remove(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
             await safe_callback_answer(update.callback_query)
         return
     query = update.callback_query
-    await safe_callback_answer(query)
-    await send_or_edit(
-        update,
+    await send_callback_message(
+        query,
         "➖ برای حذف کاربر مجاز، دستور زیر را بفرستید:\n"
         "/removeadmin <user_id>\n\n"
         "نمی‌توانید دسترسی مالک ربات را حذف کنید.",
@@ -1033,8 +1040,6 @@ async def cb_admin_list(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
         if update.callback_query:
             await safe_callback_answer(update.callback_query)
         return
-    query = update.callback_query
-    await safe_callback_answer(query)
     users = get_authorized()
     lines = [f"👑 مالک ربات: <code>{OWNER_ID}</code>" if OWNER_ID else "👑 مالک ربات: تنظیم نشده است"]
     if users:
@@ -1043,8 +1048,11 @@ async def cb_admin_list(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
             lines.append(f"• <code>{u['user_id']}</code> (افزوده شده در {u['added_at']})")
     else:
         lines.append("\nهیچ کاربر مجاز اضافی‌ای وجود ندارد.")
-    await send_or_edit(
-        update, "\n".join(lines), reply_markup=back_keyboard(), parse_mode="HTML"
+    await send_callback_message(
+        update.callback_query,
+        "\n".join(lines),
+        reply_markup=back_keyboard(),
+        parse_mode="HTML",
     )
 
 
