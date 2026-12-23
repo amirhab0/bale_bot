@@ -192,15 +192,9 @@ async def send_or_edit(
     if update.callback_query:
         query = update.callback_query
         await safe_callback_answer(query)
-        try:
-            await query.edit_message_text(
-                text, reply_markup=reply_markup, parse_mode=parse_mode
-            )
-        except Exception:
-            logger.exception("Could not edit callback message; sending a new message")
-            await query.message.reply_text(
-                text, reply_markup=reply_markup, parse_mode=parse_mode
-            )
+        await query.edit_message_text(
+            text, reply_markup=reply_markup, parse_mode=parse_mode
+        )
     else:
         await update.effective_message.reply_text(
             text, reply_markup=reply_markup, parse_mode=parse_mode
@@ -208,20 +202,14 @@ async def send_or_edit(
 
 
 async def safe_callback_edit(query, text: str, reply_markup=None, parse_mode=None) -> None:
-    """Edit a callback message when supported; otherwise send a replacement message."""
+    """Acknowledge a callback and edit the original message."""
     try:
         await safe_callback_answer(query)
     except Exception:
         logger.exception("Could not acknowledge Bale callback query")
-    try:
-        await query.edit_message_text(
-            text, reply_markup=reply_markup, parse_mode=parse_mode
-        )
-    except Exception:
-        logger.exception("Could not edit callback message; sending a new message")
-        await query.message.reply_text(
-            text, reply_markup=reply_markup, parse_mode=parse_mode
-        )
+    await query.edit_message_text(
+        text, reply_markup=reply_markup, parse_mode=parse_mode
+    )
 
 
 async def safe_callback_answer(query) -> None:
@@ -232,9 +220,9 @@ async def safe_callback_answer(query) -> None:
 
 
 async def send_callback_message(query, text: str, reply_markup=None, parse_mode=None) -> None:
-    """Send a new message for Bale callbacks where message editing is unreliable."""
+    """Acknowledge a Bale callback and update the original menu message."""
     await safe_callback_answer(query)
-    await query.message.reply_text(
+    await query.edit_message_text(
         text, reply_markup=reply_markup, parse_mode=parse_mode
     )
 
