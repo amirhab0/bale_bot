@@ -190,14 +190,45 @@ async def send_or_edit(
 ) -> None:
     """اگر پاسخ به کالبک کوئری باشد، متن پیام را ویرایش می‌کند؛ در غیر این صورت پیام جدید می‌فرستد."""
     if update.callback_query:
-        await update.callback_query.answer()
-        await update.callback_query.edit_message_text(
-            text, reply_markup=reply_markup, parse_mode=parse_mode
-        )
+        query = update.callback_query
+        await safe_callback_answer(query)
+        try:
+            await query.edit_message_text(
+                text, reply_markup=reply_markup, parse_mode=parse_mode
+            )
+        except Exception:
+            logger.exception("Could not edit callback message; sending a new message")
+            await query.message.reply_text(
+                text, reply_markup=reply_markup, parse_mode=parse_mode
+            )
     else:
         await update.effective_message.reply_text(
             text, reply_markup=reply_markup, parse_mode=parse_mode
         )
+
+
+async def safe_callback_edit(query, text: str, reply_markup=None, parse_mode=None) -> None:
+    """Edit a callback message when supported; otherwise send a replacement message."""
+    try:
+        await safe_callback_answer(query)
+    except Exception:
+        logger.exception("Could not acknowledge Bale callback query")
+    try:
+        await query.edit_message_text(
+            text, reply_markup=reply_markup, parse_mode=parse_mode
+        )
+    except Exception:
+        logger.exception("Could not edit callback message; sending a new message")
+        await query.message.reply_text(
+            text, reply_markup=reply_markup, parse_mode=parse_mode
+        )
+
+
+async def safe_callback_answer(query) -> None:
+    try:
+        await query.answer()
+    except Exception:
+        logger.exception("Could not acknowledge Bale callback query")
 
 
 async def send_excel_document(
@@ -239,9 +270,7 @@ def require_auth(func):
             return
         if not check_auth(user.id):
             if update.callback_query:
-                await update.callback_query.answer(
-                    "⛔ شما به ربات دسترسی ندارید.", show_alert=True
-                )
+                await safe_callback_answer(update.callback_query)
             else:
                 await update.effective_message.reply_text(
                     "⛔ شما به ربات دسترسی ندارید."
@@ -470,7 +499,7 @@ async def cb_list_search(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     month = context.user_data.get("birthday_list_month", 0)
     scope = JALALI_MONTHS[month - 1] if month else "همه ماه‌ها"
     query = update.callback_query
-    await query.answer()
+    await safe_callback_answer(query)
     await query.message.reply_text(
         f"نام یا بخشی از نام همکار را بفرستید تا در تولدهای {scope} جستجو کنم:",
         reply_markup=InlineKeyboardMarkup(
@@ -556,8 +585,8 @@ async def person_edit_start(update: Update, context: ContextTypes.DEFAULT_TYPE) 
     context.user_data["editing_person_id"] = person_id
     context.user_data["editing_person_page"] = page
     user_input[update.effective_user.id] = {"name": person["name"]}
-    await update.callback_query.answer()
-    await update.callback_query.edit_message_text(
+    await safe_callback_edit(
+        update.callback_query,
         f"نام فعلی: {person['name']}\nنام جدید را بفرستید. برای لغو /cancel را بفرستید."
     )
     return EDIT_NAME
@@ -689,7 +718,7 @@ async def cb_excel_upload(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
 @require_auth
 async def cb_template(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     query = update.callback_query
-    await query.answer()
+    await safe_callback_answer(query)
     path = create_template(temporary_excel_path("template_birthdays_"))
     await send_excel_document(
         query.message,
@@ -697,7 +726,7 @@ async def cb_template(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
         "template_birthdays.xlsx",
         caption="📄 فایل مثال اکسل. ستون‌ها: نام | روز | ماه | سال (شمسی).",
     )
-    await query.edit_message_text("فایل قالب ارسال شد.", reply_markup=back_keyboard())
+    await safe_callback_edit(query, "فایل قالب ارسال شد.", reply_markup=back_keyboard())
 
 
 @require_auth
@@ -709,7 +738,7 @@ async def cb_export(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
             update, "هیچ فردی ذخیره نشده است.", reply_markup=back_keyboard()
         )
         return
-    await query.answer()
+    await safe_callback_answer(query)
     path = export_excel(people, temporary_excel_path("all_birthdays_"))
     await send_excel_document(
         query.message,
@@ -717,7 +746,7 @@ async def cb_export(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         "all_birthdays.xlsx",
         caption=f"📥 لیست کامل {len(people)} نفر ذخیره‌شده.",
     )
-    await query.edit_message_text("فایل خروجی ارسال شد.", reply_markup=back_keyboard())
+    await safe_callback_edit(query, "فایل خروجی ارسال شد.", reply_markup=back_keyboard())
 
 
 @require_auth
@@ -730,7 +759,7 @@ async def cb_settings(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
 @require_auth
 async def cb_stats(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     query = update.callback_query
-    await query.answer()
+    await safe_callback_answer(query)
     n = count_people()
     recipients = len(get_admin_ids(OWNER_ID))
     await send_or_edit(
@@ -797,15 +826,16 @@ async def cb_excel_import_choice(
 ) -> None:
     query = update.callback_query
     people = context.user_data.pop("pending_excel_people", None)
-    await query.answer()
+    await safe_callback_answer(query)
     if not people:
-        await query.edit_message_text("فایل آماده واردکردن نیست؛ لطفاً دوباره آن را بفرستید.")
+        await safe_callback_edit(query, "فایل آماده واردکردن نیست؛ لطفاً دوباره آن را بفرستید.")
         return
 
     replace = query.data == CB_EXCEL_IMPORT_REPLACE
     result = replace_people(people) if replace else add_people(people)
     action = "جایگزین شد" if replace else "به فهرست اضافه شد"
-    await query.edit_message_text(
+    await safe_callback_edit(
+        query,
         f"✅ فایل اکسل {action}.\n"
         f"افزوده شده: {result['added']} نفر\n"
         f"تکراری (نادیده گرفته‌شده): {result['skipped']} نفر\n"
@@ -819,8 +849,8 @@ async def cb_excel_import_cancel(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> None:
     context.user_data.pop("pending_excel_people", None)
-    await update.callback_query.answer()
-    await update.callback_query.edit_message_text(
+    await safe_callback_edit(
+        update.callback_query,
         "واردکردن فایل لغو شد.",
         reply_markup=main_keyboard(is_owner(update.effective_user.id)),
     )
@@ -830,8 +860,8 @@ async def cb_excel_import_cancel(
 @require_auth
 async def add_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     if update.callback_query:
-        await update.callback_query.answer()
-        await update.callback_query.edit_message_text(
+        await safe_callback_edit(
+            update.callback_query,
             "📝 لطفاً نام شخص را بفرست:\n(برای لغو /cancel بفرست)"
         )
     else:
@@ -951,7 +981,7 @@ async def cb_admin(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     user = update.effective_user
     if not is_owner(user.id):
         if update.callback_query:
-            await update.callback_query.answer("⛔ فقط مالک ربات.", show_alert=True)
+            await safe_callback_answer(update.callback_query)
         else:
             await update.effective_message.reply_text("⛔ فقط مالک ربات.")
         return
@@ -965,10 +995,10 @@ async def cb_admin_add(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
     user = update.effective_user
     if not is_owner(user.id):
         if update.callback_query:
-            await update.callback_query.answer("⛔ فقط مالک ربات.", show_alert=True)
+            await safe_callback_answer(update.callback_query)
         return
     query = update.callback_query
-    await query.answer()
+    await safe_callback_answer(query)
     await send_or_edit(
         update,
         "➕ برای اضافه کردن کاربر مجاز، دستور زیر را بفرستید:\n"
@@ -983,10 +1013,10 @@ async def cb_admin_remove(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     user = update.effective_user
     if not is_owner(user.id):
         if update.callback_query:
-            await update.callback_query.answer("⛔ فقط مالک ربات.", show_alert=True)
+            await safe_callback_answer(update.callback_query)
         return
     query = update.callback_query
-    await query.answer()
+    await safe_callback_answer(query)
     await send_or_edit(
         update,
         "➖ برای حذف کاربر مجاز، دستور زیر را بفرستید:\n"
@@ -1001,10 +1031,10 @@ async def cb_admin_list(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
     user = update.effective_user
     if not is_owner(user.id):
         if update.callback_query:
-            await update.callback_query.answer("⛔ فقط مالک ربات.", show_alert=True)
+            await safe_callback_answer(update.callback_query)
         return
     query = update.callback_query
-    await query.answer()
+    await safe_callback_answer(query)
     users = get_authorized()
     lines = [f"👑 مالک ربات: <code>{OWNER_ID}</code>" if OWNER_ID else "👑 مالک ربات: تنظیم نشده است"]
     if users:
