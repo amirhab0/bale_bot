@@ -37,6 +37,30 @@ sudo ./deploy.sh
 
 `deploy.sh` کد را به `/opt/balebot` کپی می‌کند تا systemd بتواند `ProtectHome=true` را حفظ کند. اگر `.env` وجود نداشته باشد، اجرای اول آن را می‌سازد و متوقف می‌شود تا توکن را وارد کنید. اجرای دوم سرویس را نصب و فعال می‌کند. سرویس بعد از reboot نیز خودکار اجرا می‌شود.
 
+### به‌روزرسانی روی سرور
+
+پس از تغییر کد، فایل‌های پروژه را روی سرور جایگزین کنید و اسکریپت استقرار را دوباره اجرا کنید. این روش فایل `.env` موجود در `/opt/balebot` را حفظ می‌کند، وابستگی‌ها را بررسی می‌کند و سرویس را restart می‌کند:
+
+```bash
+cd /path/to/balebot
+git pull --ff-only
+sudo ./deploy.sh
+sudo systemctl status bale-birthday-bot --no-pager
+```
+
+اگر پروژه را از Git دریافت نمی‌کنید، فایل‌های نسخه جدید را به پوشه پروژه منتقل کنید و فقط این مراحل را اجرا کنید:
+
+```bash
+sudo ./deploy.sh
+sudo journalctl -u bale-birthday-bot -n 100 --no-pager
+```
+
+برای به‌روزرسانی بدون تغییر فایل‌های سورس، فقط سرویس را restart کنید:
+
+```bash
+sudo systemctl restart bale-birthday-bot
+```
+
 ### مدیریت سرویس
 
 ```bash
